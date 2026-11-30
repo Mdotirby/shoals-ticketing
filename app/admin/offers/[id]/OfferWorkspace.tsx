@@ -21,6 +21,7 @@ import { offTopNames, withDoorDefaults } from "@/lib/offers/door";
 import { artistFacPerTicket, withArtistFac } from "@/lib/offers/facilityShare";
 import { syncTalentLine, TALENT_LINE } from "@/lib/offers/defaults";
 import OfferRail from "../_parts/OfferRail";
+import NewVenueModal from "@/app/components/admin/NewVenueModal";
 import { offerTotals } from "@/lib/offers/totals";
 import { cardSurchargeExact, CARD_EXPENSE_NAME } from "@/lib/offers/cardExpense";
 
@@ -162,6 +163,7 @@ export default function OfferWorkspace({ id, embedded = false, hrefFor = pageHre
   const [offer, setOffer] = useState<ArtistOffer | null>(null);
   const [venue, setVenue] = useState<Venue | null>(null);
   const [eventVenues, setEventVenues] = useState<EventVenueOption[]>([]);
+  const [addingVenue, setAddingVenue] = useState(false);
   type SavedAgent = { id: string; agency: string; agent_name: string; agent_phone: string | null; agent_email: string | null };
   /** Agents from earlier offers — the picker the old new-offer form had. */
   const [agents, setAgents] = useState<SavedAgent[]>([]);
@@ -1152,6 +1154,11 @@ export default function OfferWorkspace({ id, embedded = false, hrefFor = pageHre
                     ))}
                   </select>
                 </label>
+              )}
+              {!form.event_venue_id && (
+                <div className="ofb-field" style={{ justifyContent: "flex-end" }}>
+                  <Button onClick={() => setAddingVenue(true)}>+ Save as a new venue</Button>
+                </div>
               )}
               <label className="ofb-field ofb-field--wide">
                 <span className="ofb-field-label">Venue address</span>
@@ -2229,6 +2236,29 @@ export default function OfferWorkspace({ id, embedded = false, hrefFor = pageHre
         onSend={openSend}
       />
       </div>
+      {addingVenue && (
+        <NewVenueModal
+          start={{
+            name: String(form.venue || ""),
+            address: String(form.venue_address || ""),
+            phone: String(form.venue_phone || ""),
+            // The offer's own pricing, so the show sells at what was offered.
+            ticketingFee: Number((form.ticket_scaling as TicketScalingRow[] | undefined)?.[0]?.ticketing_fee ?? NaN),
+            facilityFee: Number((form.ticket_scaling as TicketScalingRow[] | undefined)?.[0]?.facility_fee ?? NaN),
+            taxRate: form.tax_rate != null ? Number(form.tax_rate) : undefined,
+            taxMethod: form.tax_method === "divisor" ? "divisor" : "multiplier",
+          }}
+          onClose={() => setAddingVenue(false)}
+          onCreated={(v) => {
+            setEventVenues((prev) => [...prev, v].sort((x, y) => x.name.localeCompare(y.name)));
+            updateField("event_venue_id", v.id);
+            updateField("venue", v.name);
+            if (v.full_address) updateField("venue_address", v.full_address);
+            setAddingVenue(false);
+            setSuccess(`${v.name} added as a venue. Save the offer to keep the link.`);
+          }}
+        />
+      )}
       {sendOpen && (
         <Modal
           title="Send offer to agent"

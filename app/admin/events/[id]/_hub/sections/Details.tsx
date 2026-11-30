@@ -21,6 +21,10 @@ import ImageCropper from "@/app/components/ImageCropper";
 import { defaultDoorsTime } from "@/lib/dates";
 import { useHub, useSectionDirty, type HubEvent } from "../HubContext";
 import NewHostButton from "@/app/components/admin/NewHostButton";
+import NewVenueModal from "@/app/components/admin/NewVenueModal";
+
+/** The picker's "+ New venue…" row. Never an id. */
+const NEW_VENUE = "__new_venue__";
 
 type Draft = {
   title: string;
@@ -131,6 +135,7 @@ export default function Details() {
   const saved = useMemo(() => (event ? fromEvent(event) : null), [event]);
   const [d, setD] = useState<Draft | null>(saved);
   const [venues, setVenues] = useState<EventVenue[]>([]);
+  const [addingVenue, setAddingVenue] = useState(false);
   const [hosts, setHosts] = useState<Array<{ id: string; name: string }>>([]);
   const [more, setMore] = useState(false);
   const [error, setError] = useState("");
@@ -260,6 +265,7 @@ export default function Details() {
   );
 
   const venueOptions: Array<[string, string]> = venues.map((v) => [v.id, v.name]);
+  venueOptions.push([NEW_VENUE, "+ New venue…"]);
   if (d.event_venue_id && !venues.some((v) => v.id === d.event_venue_id)) venueOptions.unshift([d.event_venue_id, d.venue]);
   if (!d.event_venue_id && d.venue) venueOptions.unshift(["", d.venue]);
 
@@ -287,6 +293,17 @@ export default function Details() {
 
   return (
     <div className="hub-details">
+      {addingVenue && (
+        <NewVenueModal
+          start={{ name: d.event_venue_id ? "" : d.venue }}
+          onClose={() => setAddingVenue(false)}
+          onCreated={(v) => {
+            setVenues((prev) => [...prev, { id: v.id, name: v.name, full_address: v.full_address }].sort((x, y) => x.name.localeCompare(y.name)));
+            setD((prev) => (prev ? { ...prev, event_venue_id: v.id, venue: v.name } : prev));
+            setAddingVenue(false);
+          }}
+        />
+      )}
       <section className="hub-card hub-card--glow hub-details-form">
         {error && <div className="hub-error">{error}</div>}
         <div className="hub-fields">
@@ -300,6 +317,7 @@ export default function Details() {
           })}
           {field("show", "Show time", { type: "time", hint: "When the first act goes on. Printed on the ticket as “Show”." })}
           {choice("event_venue_id", "Venue", venueOptions, "Changing the room re-checks capacity against tickets sold.", (v) => {
+            if (v === NEW_VENUE) { setAddingVenue(true); return; }
             const row = venues.find((x) => x.id === v);
             setD((prev) => (prev ? { ...prev, event_venue_id: v, venue: row?.name ?? prev.venue } : prev));
           })}
